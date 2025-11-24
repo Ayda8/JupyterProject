@@ -29,9 +29,10 @@ LIGHT_GRAY = (229, 231, 235)
 BLACK = (40, 40, 40)
 ORANGE = (255, 165, 0)
 PURPLE = (147, 51, 234)
-BUILDING_GRAY = (169, 169, 169)
-BUILDING_BLUE = (70, 130, 180)
-WINDOW_YELLOW = (255, 255, 153)
+OCEAN_BLUE = (0, 105, 148)
+OCEAN_LIGHT = (64, 164, 223)
+OCEAN_DARK = (0, 68, 102)
+WAVE_FOAM = (240, 248, 255)
 
 
 class CellType(Enum):
@@ -474,8 +475,8 @@ class BidirectionalSearchAlgorithm(PathfindingAlgorithm):
         return path
 
 
-class SnakeInCar:
-    """Snake driving a car that moves along the path"""
+class SnakeInBoat:
+    """Snake in a boat that moves along the path"""
 
     def __init__(self, cell_size: int):
         self.cell_size = cell_size
@@ -487,9 +488,10 @@ class SnakeInCar:
         self.animation_speed = 0.1
         self.is_animating = False
         self.direction = 0  # angle in degrees
+        self.wave_offset = 0  # for bobbing animation
 
     def start_animation(self, path: List[Node], start_node: Node):
-        """Start snake car animation along path"""
+        """Start snake boat animation along path"""
         if not path:
             return
 
@@ -497,6 +499,7 @@ class SnakeInCar:
         self.path_index = 0
         self.animation_progress = 0
         self.is_animating = True
+        self.wave_offset = 0
 
         if self.path:
             node = self.path[0]
@@ -514,11 +517,12 @@ class SnakeInCar:
             self.direction = math.degrees(math.atan2(dy, dx))
 
     def update(self):
-        """Update snake car position"""
+        """Update snake boat position"""
         if not self.is_animating or not self.path:
             return
 
         self.animation_progress += self.animation_speed
+        self.wave_offset += 0.2  # Wave bobbing effect
 
         if self.animation_progress >= 1.0:
             self.animation_progress = 0
@@ -539,17 +543,20 @@ class SnakeInCar:
                 self.is_animating = False
 
     def get_position(self):
-        """Get interpolated position"""
+        """Get interpolated position with wave bobbing"""
         if not self.current_pos or not self.target_pos:
             return self.current_pos
 
         x = self.current_pos[0] + (self.target_pos[0] - self.current_pos[0]) * self.animation_progress
         y = self.current_pos[1] + (self.target_pos[1] - self.current_pos[1]) * self.animation_progress
 
-        return (x, y)
+        # Add wave bobbing
+        bob = math.sin(self.wave_offset) * 3
+
+        return (x, y + bob)
 
     def draw(self, surface: pygame.Surface):
-        """Draw snake in a car"""
+        """Draw snake in a boat on water"""
         if not self.is_animating or not self.current_pos:
             return
 
@@ -557,67 +564,88 @@ class SnakeInCar:
         center_x = pos[0] + self.cell_size // 2
         center_y = pos[1] + self.cell_size // 2
 
-        car_width = self.cell_size * 1.5
-        car_height = self.cell_size * 0.8
+        boat_width = self.cell_size * 1.5
+        boat_height = self.cell_size * 0.7
 
-        # Create rotated car
-        car_surface = pygame.Surface((int(car_width * 2), int(car_height * 2)), pygame.SRCALPHA)
-        car_center = (int(car_width), int(car_height))
+        # Create rotated boat
+        boat_surface = pygame.Surface((int(boat_width * 2), int(boat_height * 2)), pygame.SRCALPHA)
+        boat_center = (int(boat_width), int(boat_height))
 
-        # Car body (red)
-        car_rect = pygame.Rect(car_center[0] - car_width // 2, car_center[1] - car_height // 2,
-                               car_width, car_height)
-        pygame.draw.rect(car_surface, RED, car_rect, border_radius=8)
-        pygame.draw.rect(car_surface, RED_DARK, car_rect, 3, border_radius=8)
+        # Boat body (brown wooden boat)
+        boat_points = [
+            (boat_center[0] - boat_width // 2, boat_center[1]),
+            (boat_center[0] - boat_width // 3, boat_center[1] + boat_height // 2),
+            (boat_center[0] + boat_width // 3, boat_center[1] + boat_height // 2),
+            (boat_center[0] + boat_width // 2, boat_center[1])
+        ]
+        pygame.draw.polygon(boat_surface, (139, 90, 43), boat_points)
+        pygame.draw.polygon(boat_surface, (101, 67, 33), boat_points, 3)
 
-        # Car windows (light blue)
-        window_width = car_width * 0.35
-        window_height = car_height * 0.5
-        left_window = pygame.Rect(car_center[0] - car_width // 3, car_center[1] - window_height // 2,
-                                  window_width, window_height)
-        pygame.draw.rect(car_surface, BLUE_LIGHT, left_window, border_radius=4)
+        # Boat interior (darker)
+        interior_points = [
+            (boat_center[0] - boat_width // 3, boat_center[1] + boat_height // 8),
+            (boat_center[0] - boat_width // 4, boat_center[1] + boat_height // 3),
+            (boat_center[0] + boat_width // 4, boat_center[1] + boat_height // 3),
+            (boat_center[0] + boat_width // 3, boat_center[1] + boat_height // 8)
+        ]
+        pygame.draw.polygon(boat_surface, (101, 67, 33), interior_points)
 
-        # Wheels (black circles)
-        wheel_radius = int(car_height * 0.25)
-        left_wheel_pos = (int(car_center[0] - car_width // 3), int(car_center[1] + car_height // 2))
-        right_wheel_pos = (int(car_center[0] + car_width // 3), int(car_center[1] + car_height // 2))
-        pygame.draw.circle(car_surface, BLACK, left_wheel_pos, wheel_radius)
-        pygame.draw.circle(car_surface, BLACK, right_wheel_pos, wheel_radius)
+        # Snake in boat (green)
+        snake_x = boat_center[0]
+        snake_y = boat_center[1] + boat_height // 8
 
-        # Snake in driver seat (green)
-        snake_x = car_center[0] - car_width // 4
-        snake_y = car_center[1]
+        # Snake body coiled in boat
+        body_segments = 4
+        for i in range(body_segments):
+            angle = (self.wave_offset + i) * 0.5
+            segment_x = snake_x + math.cos(angle) * boat_height * 0.15
+            segment_y = snake_y + math.sin(angle) * boat_height * 0.1
+            size = int(boat_height * 0.25 - i * 0.03)
+            pygame.draw.circle(boat_surface, LIME, (int(segment_x), int(segment_y)), size)
 
-        # Snake head
-        pygame.draw.circle(car_surface, GREEN, (int(snake_x), int(snake_y)), int(car_height * 0.25))
+        # Snake head (looking forward)
+        head_x = snake_x + boat_width // 6
+        head_y = snake_y - boat_height // 8
+        pygame.draw.circle(boat_surface, GREEN, (int(head_x), int(head_y)), int(boat_height * 0.25))
 
         # Snake eyes (white with black pupils)
-        eye_size = int(car_height * 0.08)
-        left_eye = (int(snake_x - eye_size), int(snake_y - eye_size))
-        right_eye = (int(snake_x + eye_size), int(snake_y - eye_size))
-        pygame.draw.circle(car_surface, WHITE, left_eye, eye_size)
-        pygame.draw.circle(car_surface, WHITE, right_eye, eye_size)
-        pygame.draw.circle(car_surface, BLACK, left_eye, eye_size // 2)
-        pygame.draw.circle(car_surface, BLACK, right_eye, eye_size // 2)
+        eye_size = int(boat_height * 0.08)
+        left_eye = (int(head_x - eye_size), int(head_y - eye_size))
+        right_eye = (int(head_x + eye_size), int(head_y - eye_size))
+        pygame.draw.circle(boat_surface, WHITE, left_eye, eye_size)
+        pygame.draw.circle(boat_surface, WHITE, right_eye, eye_size)
+        pygame.draw.circle(boat_surface, BLACK, left_eye, eye_size // 2)
+        pygame.draw.circle(boat_surface, BLACK, right_eye, eye_size // 2)
 
         # Snake tongue
-        tongue_length = int(car_height * 0.3)
-        tongue_tip = (int(snake_x + tongue_length), int(snake_y))
-        pygame.draw.line(car_surface, RED_DARK, (int(snake_x), int(snake_y)), tongue_tip, 2)
+        tongue_length = int(boat_height * 0.3)
+        tongue_tip = (int(head_x + tongue_length), int(head_y))
+        pygame.draw.line(boat_surface, RED_DARK, (int(head_x), int(head_y)), tongue_tip, 2)
 
-        # Snake body (curved behind head)
-        body_segments = 3
-        for i in range(body_segments):
-            segment_x = snake_x - (i + 1) * car_height * 0.15
-            segment_y = snake_y + math.sin(i) * car_height * 0.1
-            pygame.draw.circle(car_surface, LIME, (int(segment_x), int(segment_y)),
-                               int(car_height * 0.2 - i * 0.02))
+        # Captain hat on snake
+        hat_center = (int(head_x), int(head_y - boat_height * 0.2))
+        pygame.draw.circle(boat_surface, WHITE, hat_center, int(boat_height * 0.15))
+        hat_brim = pygame.Rect(hat_center[0] - boat_height * 0.2, hat_center[1],
+                               int(boat_height * 0.4), int(boat_height * 0.1))
+        pygame.draw.rect(boat_surface, WHITE, hat_brim, border_radius=3)
 
-        # Rotate the car surface
-        rotated_car = pygame.transform.rotate(car_surface, -self.direction)
-        rotated_rect = rotated_car.get_rect(center=(center_x, center_y))
+        # Oars on sides
+        oar_length = boat_height * 0.6
+        left_oar_end = (boat_center[0] - boat_width // 2 - oar_length // 2, boat_center[1])
+        pygame.draw.line(boat_surface, (101, 67, 33),
+                         (boat_center[0] - boat_width // 3, boat_center[1]), left_oar_end, 4)
+        pygame.draw.circle(boat_surface, (139, 90, 43), left_oar_end, int(boat_height * 0.15))
 
-        surface.blit(rotated_car, rotated_rect)
+        right_oar_end = (boat_center[0] + boat_width // 2 + oar_length // 2, boat_center[1])
+        pygame.draw.line(boat_surface, (101, 67, 33),
+                         (boat_center[0] + boat_width // 3, boat_center[1]), right_oar_end, 4)
+        pygame.draw.circle(boat_surface, (139, 90, 43), right_oar_end, int(boat_height * 0.15))
+
+        # Rotate the boat surface
+        rotated_boat = pygame.transform.rotate(boat_surface, -self.direction)
+        rotated_rect = rotated_boat.get_rect(center=(center_x, center_y))
+
+        surface.blit(rotated_boat, rotated_rect)
 
 
 class Visualizer:
@@ -651,10 +679,10 @@ class Visualizer:
             'algorithm': self.current_algorithm
         }
 
-        self.snake_car = SnakeInCar(CELL_SIZE)
+        self.snake_car = SnakeInBoat(CELL_SIZE)
 
-        # Environment mode: 'city' or 'jungle'
-        self.environment = 'city'
+        # Environment mode: 'city', 'jungle', or 'ocean'
+        self.environment = 'ocean'
 
         self.font = pygame.font.Font(None, 32)
         self.small_font = pygame.font.Font(None, 24)
@@ -663,23 +691,34 @@ class Visualizer:
         """Get color for cell type based on environment"""
         if self.environment == 'city':
             color_map = {
-                CellType.EMPTY: SKY_BLUE,  # Sky blue background
-                CellType.WALL: PINK,  # Pink buildings
+                CellType.EMPTY: SKY_BLUE,
+                CellType.WALL: PINK,
                 CellType.START: GREEN,
                 CellType.END: RED,
                 CellType.VISITED: BLUE_LIGHT,
-                CellType.PATH: (80, 80, 80),  # Road
+                CellType.PATH: (80, 80, 80),
+                CellType.CURRENT: BLUE,
+                CellType.WAYPOINT: ORANGE
+            }
+        elif self.environment == 'ocean':
+            color_map = {
+                CellType.EMPTY: OCEAN_BLUE,
+                CellType.WALL: (139, 69, 19),  # Brown rocks
+                CellType.START: GREEN,
+                CellType.END: RED,
+                CellType.VISITED: OCEAN_LIGHT,
+                CellType.PATH: (64, 164, 223),  # Water path
                 CellType.CURRENT: BLUE,
                 CellType.WAYPOINT: ORANGE
             }
         else:  # jungle
             color_map = {
-                CellType.EMPTY: (34, 139, 34),  # Grass green
-                CellType.WALL: (0, 100, 0),  # Dark green trees
+                CellType.EMPTY: (34, 139, 34),
+                CellType.WALL: (0, 100, 0),
                 CellType.START: GREEN,
                 CellType.END: RED,
                 CellType.VISITED: (144, 238, 144),
-                CellType.PATH: (139, 90, 43),  # Dirt path
+                CellType.PATH: (139, 90, 43),
                 CellType.CURRENT: BLUE,
                 CellType.WAYPOINT: ORANGE
             }
@@ -690,8 +729,11 @@ class Visualizer:
         grid_width = self.grid.cols * CELL_SIZE
         grid_height = self.grid.rows * CELL_SIZE
 
-        # Sky background
-        pygame.draw.rect(self.screen, SKY_BLUE, (0, 0, grid_width, grid_height))
+        # Background based on environment
+        if self.environment == 'ocean':
+            pygame.draw.rect(self.screen, OCEAN_DARK, (0, 0, grid_width, grid_height))
+        else:
+            pygame.draw.rect(self.screen, SKY_BLUE, (0, 0, grid_width, grid_height))
 
         for row in range(self.grid.rows):
             for col in range(self.grid.cols):
@@ -701,13 +743,95 @@ class Visualizer:
 
                 if self.environment == 'city':
                     self.draw_city_cell(node, x, y)
+                elif self.environment == 'ocean':
+                    self.draw_ocean_cell(node, x, y, row, col)
                 else:  # jungle
                     self.draw_jungle_cell(node, x, y)
 
                 # Light grid lines
                 pygame.draw.rect(self.screen, (200, 200, 200, 50), (x, y, CELL_SIZE, CELL_SIZE), 1)
 
-    def draw_city_cell(self, node, x, y):
+    def draw_ocean_cell(self, node, x, y, row, col):
+        """Draw ocean-themed cell"""
+        if node.type == CellType.PATH:
+            # Water path - lighter blue with animated waves
+            base_color = OCEAN_LIGHT
+            wave_offset = (row + col + pygame.time.get_ticks() // 100) % 3
+            if wave_offset == 0:
+                base_color = (74, 174, 233)
+            elif wave_offset == 1:
+                base_color = (54, 154, 213)
+            pygame.draw.rect(self.screen, base_color, (x, y, CELL_SIZE, CELL_SIZE))
+
+            # Wave foam
+            if random.random() > 0.7:
+                foam_x = x + random.randint(0, CELL_SIZE)
+                foam_y = y + random.randint(0, CELL_SIZE)
+                pygame.draw.circle(self.screen, WAVE_FOAM, (foam_x, foam_y), 2)
+
+        elif node.type == CellType.WALL:
+            # Rocks/coral
+            pygame.draw.rect(self.screen, (139, 69, 19), (x, y, CELL_SIZE, CELL_SIZE))
+            # Add coral effect
+            coral_center = (x + CELL_SIZE // 2, y + CELL_SIZE // 2)
+            pygame.draw.circle(self.screen, (255, 127, 80), coral_center, CELL_SIZE // 4)
+            pygame.draw.circle(self.screen, (255, 99, 71), coral_center, CELL_SIZE // 6)
+
+        elif node.type == CellType.EMPTY:
+            # Deep ocean water with animated waves
+            base_color = OCEAN_BLUE
+            wave_offset = (row + col + pygame.time.get_ticks() // 150) % 2
+            if wave_offset == 0:
+                base_color = OCEAN_DARK
+            pygame.draw.rect(self.screen, base_color, (x, y, CELL_SIZE, CELL_SIZE))
+
+            # Occasional bubbles
+            if random.random() > 0.95:
+                bubble_x = x + random.randint(CELL_SIZE // 4, 3 * CELL_SIZE // 4)
+                bubble_y = y + random.randint(CELL_SIZE // 4, 3 * CELL_SIZE // 4)
+                pygame.draw.circle(self.screen, WAVE_FOAM, (bubble_x, bubble_y), 2)
+
+        elif node.type == CellType.VISITED:
+            # Light ocean water
+            pygame.draw.rect(self.screen, OCEAN_LIGHT, (x, y, CELL_SIZE, CELL_SIZE))
+
+        elif node.type == CellType.START:
+            # Starting buoy
+            pygame.draw.rect(self.screen, OCEAN_BLUE, (x, y, CELL_SIZE, CELL_SIZE))
+            buoy_center = (x + CELL_SIZE // 2, y + CELL_SIZE // 2)
+            pygame.draw.circle(self.screen, RED, buoy_center, CELL_SIZE // 3)
+            pygame.draw.circle(self.screen, WHITE, buoy_center, CELL_SIZE // 4)
+            # Buoy flag
+            flag_points = [
+                (x + CELL_SIZE // 2, y + CELL_SIZE // 6),
+                (x + 3 * CELL_SIZE // 4, y + CELL_SIZE // 4),
+                (x + CELL_SIZE // 2, y + CELL_SIZE // 3)
+            ]
+            pygame.draw.polygon(self.screen, GREEN, flag_points)
+
+        elif node.type == CellType.END:
+            # Ending buoy
+            pygame.draw.rect(self.screen, OCEAN_BLUE, (x, y, CELL_SIZE, CELL_SIZE))
+            buoy_center = (x + CELL_SIZE // 2, y + CELL_SIZE // 2)
+            pygame.draw.circle(self.screen, RED, buoy_center, CELL_SIZE // 3)
+            pygame.draw.circle(self.screen, WHITE, buoy_center, CELL_SIZE // 4)
+            # Checkered flag
+            for i in range(2):
+                for j in range(2):
+                    check_color = RED if (i + j) % 2 == 0 else WHITE
+                    check_rect = pygame.Rect(
+                        x + CELL_SIZE // 2 + i * CELL_SIZE // 8 - CELL_SIZE // 8,
+                        y + CELL_SIZE // 6 + j * CELL_SIZE // 8,
+                        CELL_SIZE // 8, CELL_SIZE // 8
+                    )
+                    pygame.draw.rect(self.screen, check_color, check_rect)
+
+        elif node.type == CellType.WAYPOINT:
+            # Waypoint buoy
+            pygame.draw.rect(self.screen, OCEAN_BLUE, (x, y, CELL_SIZE, CELL_SIZE))
+            buoy_center = (x + CELL_SIZE // 2, y + CELL_SIZE // 2)
+            pygame.draw.circle(self.screen, ORANGE, buoy_center, CELL_SIZE // 3)
+            pygame.draw.circle(self.screen, WHITE, buoy_center, CELL_SIZE // 5)
         """Draw city-themed cell"""
         if node.type == CellType.PATH:
             # Road - dark gray with yellow lines
